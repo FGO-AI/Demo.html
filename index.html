@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FGO.ai — Car Detailing Demo (Quotes · Booking · Reviews)</title>
+<style>
+:root{--bg:#0f1115;--card:#151a22;--line:#263046;--muted:#93a1b5;--text:#e9edf1;--accent:#7ae1a6;--accent2:#82b1ff}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+a{color:var(--accent2);text-decoration:none}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:clamp(22px,4vw,34px);margin:4px 0}
+p.lead{color:var(--muted);margin:2px 0 14px}
+.badge{display:inline-block;padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--accent);font-weight:600}
+
+.grid{display:grid;grid-template-columns:1.6fr 1.1fr;gap:12px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+
+h3{margin:6px 0 10px}
+.chat{height:380px;overflow:auto;padding:6px}
+.msg{max-width:80%;padding:10px 12px;border-radius:12px;margin:8px 0;line-height:1.35}
+.left{background:#121a2a;border:1px solid #2a3955}
+.right{background:#163222;border:1px solid #2b5a3d;margin-left:auto}
+
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+input,select,button{border:1px solid #2a3955;border-radius:10px;background:#0f1115;color:#e9edf1;padding:10px}
+input,select{flex:1;min-width:130px}
+button{cursor:pointer}
+.small{font-size:12px;color:#9cb0c7}
+.pill{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:999px;margin:4px 6px 0 0;color:#cfe0ff}
+.quick span{cursor:pointer}
+.kpis{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.kpis .k{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;background:#0e141e}
+.meter{height:8px;background:#0d1420;border:1px solid #2a3955;border-radius:8px;overflow:hidden}
+.fill{height:100%;background:#1e7f56}
+.owner{height:380px;overflow:auto}
+.ln{border:1px dashed #324056;border-radius:10px;padding:8px;margin:8px 0;background:#0e141e}
+.toggle{display:flex;gap:8px;flex-wrap:wrap}
+.toggle button{background:#101823}
+.toggle button.active{background:#1e7f56;border-color:#2b9b6f}
+.sec{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:800px){.sec{grid-template-columns:1fr}}
+.block{border:1px solid var(--line);border-radius:10px;padding:10px}
+.hr{height:1px;background:var(--line);margin:10px 0}
+.mono{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;font-size:12px;color:#c9d7ef}
+.copy{border-color:#395a85}
+
+/* NEW: slot buttons inside chat */
+.slot{display:inline-block;margin:4px 6px 0 0;padding:6px 10px;border-radius:999px;background:#1e7f56;border:1px solid #2b9b6f;color:#fff;font-size:13px}
+.slot-wrap{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">FGO.ai — Live Demo</span>
+  <h1>Car Detailing AI Front Desk: Quotes · Booking Requests · Reviews</h1>
+  <p class="lead">Switch plans to see different behavior (Starter / Growth / Premier). Left = customer chat. Right = what the owner receives.</p>
+
+  <div class="kpis">
+    <div class="k"><b id="kLeads">0</b> leads captured</div>
+    <div class="k"><b id="kRev">$0</b> est. added revenue</div>
+    <div class="k"><b id="kReplies">0</b> auto replies</div>
+  </div>
+
+  <div class="row">
+    <div class="toggle">
+      <button data-plan="starter" class="active">Starter</button>
+      <button data-plan="growth">Growth</button>
+      <button data-plan="premier">Premier</button>
+    </div>
+    <span id="planNote" class="small"></span>
+  </div>
+
+  <div class="grid" style="margin-top:8px">
+    <!-- LEFT: Customer side -->
+    <div class="card">
+      <h3>Customer chat</h3>
+      <div id="chat" class="chat"></div>
+      <div class="quick small">Quick prompts:
+        <span class="pill"><span data-p="How much for a Full Detail on an SUV?">Full detail price (SUV)</span></span>
+        <span class="pill"><span data-p="How much for an Interior Detail and when are you available?">Interior + availability</span></span>
+        <span class="pill"><span data-p="Can you book Friday 9–11 AM?">Book Friday 9–11</span></span>
+        <span class="pill"><span data-p="Add headlight restoration too.">Add headlights</span></span>
+        <span class="pill"><span data-p="Can you send the review link?">Review link</span></span>
+      </div>
+      <form id="chatForm" class="row" autocomplete="off">
+        <input id="chatInput" placeholder="Ask about pricing or booking… e.g. 'Full detail SUV Friday'">
+        <button type="submit">Send</button>
+      </form>
+
+      <div class="hr"></div>
+
+      <div class="sec">
+        <!-- Quote Builder -->
+        <div class="block">
+          <b>Quote Builder</b>
+          <div class="row">
+            <select id="svc">
+              <option value="full">Full Detail — $200</option>
+              <option value="exterior">Exterior Detail — $150</option>
+              <option value="interior">Interior Detail — $100</option>
+            </select>
+            <select id="size">
+              <option value="sedan">Sedan/Coupe ×1.0</option>
+              <option value="suv">SUV/Truck ×1.25</option>
+              <option value="xl">XL / 3rd‑Row ×1.45</option>
+            </select>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="addHead"> Headlight +$89</label>
+            <label><input type="checkbox" id="addPet"> Pet Hair/Heavy Soil +$49</label>
+          </div>
+          <div class="row">
+            <input id="miles" type="number" min="0" placeholder="Mobile miles from shop (optional)">
+            <button id="calc">Calculate</button>
+          </div>
+          <div id="breakdown" class="mono"></div>
+          <div class="row">
+            <button id="sendQuote">Send to chat</button>
+            <button id="copyQuote" class="copy">Copy quote</button>
+          </div>
+        </div>
+
+        <!-- Lead Capture -->
+        <div class="block">
+          <b>Lead Capture</b> <span class="small">(simulates what the agent collects)</span>
+          <div class="row"><input id="leadName" placeholder="Name"><input id="leadPhone" placeholder="Phone (e.g. 575‑555‑0133)"></div>
+          <div class="row"><input id="leadService" placeholder="Service (e.g. Full Detail)"><input id="leadSize" placeholder="Vehicle size (Sedan/SUV/XL)"></div>
+          <div class="row"><input id="leadWhen" placeholder="2 time windows (e.g. Fri 9–11, Fri 1–3)"></div>
+          <div class="row"><input id="leadAddr" placeholder="Address (if mobile)"></div>
+          <div class="row"><input id="leadNotes" placeholder="Notes"></div>
+          <div class="row">
+            <button id="submitLead">Create lead</button>
+            <button id="copyLead" class="copy">Copy lead summary</button>
+          </div>
+          <div class="small">Plan behavior: Starter = Email; Growth = SMS + Email; Premier = SMS + Email + CRM tag.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Owner side -->
+    <div class="card">
+      <h3>Owner notifications</h3>
+      <div class="owner" id="owner"></div>
+
+      <div class="hr"></div>
+      <div class="sec">
+        <div class="block">
+          <b>SMS credits / month</b>
+          <div class="meter"><div id="smsFill" class="fill" style="width:0%"></div></div>
+          <div class="small" id="smsStat">0 / 0</div>
+          <div class="small">Starter: 0 · Growth: 500 · Premier: 2000</div>
+        </div>
+        <div class="block">
+          <b>Message quota</b>
+          <div class="meter"><div id="msgFill" class="fill" style="width:0%"></div></div>
+          <div class="small" id="msgStat">0 / 0</div>
+          <div class="small">Starter: 1000 · Growth: 3000 · Premier: 10000</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Plan features ---------- */
+const FEATURES = {
+  starter:  { notify:["email"], booking:true,  review:"manual",           sms:0,    quota:1000, crm:false, label:"Email leads only; manual review link." },
+  growth:   { notify:["email","sms"], booking:true,  review:"auto",       sms:500,  quota:3000, crm:false, label:"Email+SMS leads; booking requests; auto review texts." },
+  premier:  { notify:["email","sms","crm"], booking:true, review:"auto_plus", sms:2000, quota:10000, crm:true,  label:"All features + CRM tagging + larger quotas." }
+};
+let PLAN = "starter";
+let USAGE = { msgs:0, sms:0, leads:0, rev:0, replies:0 };
+
+/* ---------- Data ---------- */
+const PRICES = { full:200, exterior:150, interior:100 };
+const MULT = { sedan:1.0, suv:1.25, xl:1.45 };
+const ADDONS = { head:89, pet:49 };
+const MOBILE = { free:10, per:2 }; // $2/mi after 10mi
+
+/* ---------- UI refs ---------- */
+const chat = document.getElementById('chat');
+const owner = document.getElementById('owner');
+const planNote = document.getElementById('planNote');
+const kLeads = document.getElementById('kLeads');
+const kRev = document.getElementById('kRev');
+const kReplies = document.getElementById('kReplies');
+const smsFill = document.getElementById('smsFill');
+const smsStat = document.getElementById('smsStat');
+const msgFill = document.getElementById('msgFill');
+const msgStat = document.getElementById('msgStat');
+
+/* ---------- Helpers ---------- */
+function addChat(text, side="left"){ const d=document.createElement('div'); d.className=`msg ${side==="left"?"left":"right"}`; d.innerHTML=text; chat.appendChild(d); chat.scrollTop=chat.scrollHeight; }
+function addOwner(title, body="", tag=null){
+  const d=document.createElement('div'); d.className='ln';
+  d.innerHTML = `<b>${title}</b><div class="small">${new Date().toLocaleTimeString()}</div>${body?`<div style="margin-top:6px">${body}</div>`:''}${tag?`<div class="small" style="margin-top:6px">${tag}</div>`:''}`;
+  owner.appendChild(d); owner.scrollTop=owner.scrollHeight;
+}
+function setMeters(){
+  const f = FEATURES[PLAN];
+  const smsPct = f.sms? Math.min(100, (USAGE.sms/f.sms)*100): 0;
+  const msgPct = Math.min(100, (USAGE.msgs/f.quota)*100);
+  smsFill.style.width = smsPct + "%"; smsStat.textContent = `${USAGE.sms} / ${f.sms}`;
+  msgFill.style.width = msgPct + "%"; msgStat.textContent = `${USAGE.msgs} / ${f.quota}`;
+}
+function money(n){ return "$"+n.toLocaleString(); }
+function pickSize(text){
+  const t = text.toLowerCase();
+  if(t.includes("xl")||t.includes("3rd")) return "xl";
+  if(t.includes("suv")||t.includes("truck")||t.includes("pickup")) return "suv";
+  return "sedan";
+}
+function planChannels(){
+  const f=FEATURES[PLAN]; const ch=[];
+  if(f.notify.includes("email")) ch.push("Email");
+  if(f.notify.includes("sms")) ch.push("SMS");
+  if(f.notify.includes("crm")) ch.push("CRM");
+  return ch.join(" + ");
+}
+
+/* ---------- Availability + booking ---------- */
+function listSlots(nextDays=7){
+  const today = new Date();
+  const slots = [];
+  for(let i=0;i<nextDays;i++){
+    const d = new Date(today); d.setDate(today.getDate()+i);
+    const day = d.toLocaleDateString("en-US",{weekday:"short",month:"numeric",day:"numeric"});
+    slots.push({label:`${day} · 9–11 AM`, val:`${day} 9–11 AM`});
+    slots.push({label:`${day} · 1–3 PM`,  val:`${day} 1–3 PM`});
+  }
+  return slots;
+}
+function showSlots(service, size){
+  const wrap = document.createElement('div'); wrap.className='slot-wrap';
+  listSlots().forEach(s=>{
+    const b=document.createElement('button'); b.className='slot'; b.textContent=s.label;
+    b.onclick=()=>selectSlot({slot:s.val, service, size});
+    wrap.appendChild(b);
+  });
+  chat.appendChild(wrap); chat.scrollTop=chat.scrollHeight;
+}
+
+let pending = { slot:null, service:null, size:null, estTotal:null, name:null, phone:null };
+
+function selectSlot(sel){
+  pending.slot = sel.slot;
+  pending.service = sel.service || pending.service || "Full Detail";
+  pending.size = sel.size || pending.size || "SEDAN";
+  addChat(`I’ll hold <b>${pending.slot}</b> for <b>${pending.service}</b> (${pending.size}). Please reply with your <b>Name</b> and <b>Phone</b> to confirm (e.g., “Alex 575‑555‑0133”).`,"left");
+  addOwner("Time slot selected", `${pending.slot} — ${pending.service} (${pending.size})`);
+}
+
+function confirmBookingFromText(txt){
+  const m = txt.match(/(\+?\d[\d\-\s]{7,}\d)/);
+  if(!m) return false;
+  pending.phone = m[1];
+  pending.name = txt.replace(pending.phone,"").trim() || "Customer";
+  addChat(`Thanks, ${pending.name}! You’re booked for <b>${pending.slot}</b>. We’ll send a confirmation shortly.`,"left");
+  const channels = planChannels() || "—";
+  addOwner("New Booking",
+    `<b>${pending.name}</b> (${pending.phone})<br>${pending.service} — ${pending.size}<br>${pending.slot}`,
+    `Sent via: <b>${channels}</b>`
+  );
+  if(FEATURES[PLAN].notify.includes("sms")){ USAGE.sms++; setMeters(); }
+  // bump KPIs conservatively
+  USAGE.leads++; kLeads.textContent = USAGE.leads;
+  USAGE.rev += 80; kRev.textContent = money(Math.round(USAGE.rev));
+  pending = { slot:null, service:null, size:null, estTotal:null, name:null, phone:null };
+  return true;
+}
+
+/* ---------- Plan switching ---------- */
+document.querySelectorAll('.toggle button').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('.toggle button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    PLAN = btn.dataset.plan;
+    planNote.textContent = FEATURES[PLAN].label;
+    addOwner("Plan changed", `Now showing: <b>${PLAN.toUpperCase()}</b> behavior.`);
+    setMeters();
+  };
+});
+planNote.textContent = FEATURES[PLAN].label;
+
+/* ---------- Pricing from free text ---------- */
+function estimateFromText(txt){
+  const t = txt.toLowerCase();
+  let svc = "interior";
+  if(t.includes("full")) svc="full";
+  else if(t.includes("exterior")) svc="exterior";
+  else if(t.includes("interior")) svc="interior";
+
+  const size = pickSize(t);
+  let est = PRICES[svc] * MULT[size];
+  const lines = [`${svc[0].toUpperCase()+svc.slice(1)} (base $${PRICES[svc]} × ${size.toUpperCase()} ${MULT[size]}x) = $${Math.round(PRICES[svc]*MULT[size])}`];
+
+  if(t.includes("headlight")){ est += ADDONS.head; lines.push(`+ Headlight Restoration = +$${ADDONS.head}`); }
+  if(t.includes("pet")){ est += ADDONS.pet; lines.push(`+ Pet Hair / Heavy Soil = +$${ADDONS.pet}`); }
+
+  const m = t.match(/(\d+)\s?mi/);
+  if(m){ const miles=parseInt(m[1],10); if(miles>MOBILE.free){ const fee=(miles-MOBILE.free)*MOBILE.per; est+=fee; lines.push(`+ mobile fee ($${MOBILE.per}/mi beyond ${MOBILE.free}) ≈ +$${Math.round(fee)}`)} }
+
+  return {svc,size: size.toUpperCase(),lines,total:Math.round(est)};
+}
+
+/* ---------- Chat behavior ---------- */
+function handleText(txt){
+  USAGE.msgs++; setMeters();
+  const t = txt.toLowerCase();
+
+  // If we're waiting for contact info after slot selection
+  if(pending.slot && !pending.phone){
+    if(confirmBookingFromText(txt)) return;
+    addChat("Please include your phone number so I can confirm (e.g., 575‑555‑0133).","left");
+    return;
+  }
+
+  // Combined ask: price + availability
+  const asksAvailability = t.includes("when") || t.includes("available") || t.includes("time");
+  const asksService = t.includes("full") || t.includes("exterior") || t.includes("interior");
+  if(asksService){
+    const e = estimateFromText(txt);
+    pending.service = (e.svc[0].toUpperCase()+e.svc.slice(1))+" Detail";
+    pending.size = e.size;
+    const lines = e.lines.join(" • ");
+    addChat(`${lines} → <b>Est. total ${money(e.total)}</b>. Estimate only; tech confirms on arrival.`,"left");
+    addOwner("Quote shared with customer", `${lines} → <b>Est. ${money(e.total)}</b>`, "Channel: Web chat");
+    if(asksAvailability){
+      addChat("Here are upcoming time slots — tap to book:","left");
+      showSlots(pending.service, pending.size);
+    } else {
+      addChat("Want me to hold a time window? Say 'when are you available' to see slots.","left");
+    }
+    USAGE.replies++; kReplies.textContent=USAGE.replies;
+    return;
+  }
+
+  // Availability only
+  if(asksAvailability){
+    addChat("Here are upcoming time slots — tap to book:","left");
+    showSlots(pending.service || "Full Detail", pending.size || "SEDAN");
+    USAGE.replies++; kReplies.textContent=USAGE.replies;
+    return;
+  }
+
+  // Booking intent by text
+  if(t.includes("book")||t.includes("schedule")||t.includes("hold")){
+    if(!FEATURES[PLAN].booking){
+      addChat("I can capture your info and pass it to the team. (Booking requests unlock on Growth.)","left");
+      addOwner("Booking requested (feature not enabled)","Captured interest only.","Plan: STARTER");
+    } else {
+      addChat("Great — here are the next available slots. Tap one to continue:","left");
+      showSlots(pending.service || "Full Detail", pending.size || "SEDAN");
+      addOwner("Booking request captured","Offered slot selection.","Plan: "+PLAN.toUpperCase());
+    }
+    USAGE.replies++; kReplies.textContent=USAGE.replies;
+    return;
+  }
+
+  // Reviews
+  if(t.includes("review")){
+    const mode = FEATURES[PLAN].review;
+    if(mode==="manual"){ addChat("Here’s the review link: https://g.page/r/XXXX","left"); addOwner("Review link sent","Manual share.","Channel: Web chat"); }
+    if(mode==="auto"){ addChat("I’ll text the review link after the job is completed.","left"); addOwner("Review automation scheduled","Post‑job SMS.","Plan: GROWTH"); }
+    if(mode==="auto_plus"){ addChat("I’ll text the review link after the job and send two follow‑ups if needed.","left"); addOwner("Review automation + follow‑ups","Post‑job SMS + reminders.","Plan: PREMIER"); }
+    USAGE.replies++; kReplies.textContent=USAGE.replies;
+    return;
+  }
+
+  // FAQs
+  if(t.includes("mobile")||t.includes("come to")||t.includes("radius")){
+    addChat("Yes — mobile is free within 10 miles, then $2/mi up to 25 miles.","left");
+    addOwner("FAQ answered","Mobile radius policy shared."); USAGE.replies++; kReplies.textContent=USAGE.replies; return;
+  }
+  if(t.includes("hours")||t.includes("open")){
+    addChat("We’re typically available Mon–Fri 8–6, Sat 9–3. What time works for you?","left");
+    addOwner("FAQ answered","Hours shared."); USAGE.replies++; kReplies.textContent=USAGE.replies; return;
+  }
+
+  // Auto lead capture when a phone appears
+  if(/\d{3}.?\d{3}.?\d{4}/.test(t)){
+    createLead({ name:"Customer", phone:t.match(/(\+?\d[\d\-\s]{7,}\d)/)[1], service: pending.service || "Full Detail", size: pending.size || "SEDAN", when:"Next available", address:"—", notes:txt });
+    return;
+  }
+
+  addChat("I can estimate Full/Exterior/Interior Detail, show live slots, and book you in. Try: “Interior detail and when are you available?”","left");
+  USAGE.replies++; kReplies.textContent=USAGE.replies;
+}
+
+/* ---------- Chat UI ---------- */
+const chatForm=document.getElementById('chatForm'), chatInput=document.getElementById('chatInput');
+document.querySelectorAll('.quick [data-p]').forEach(el=>{ el.onclick=()=>{ chatInput.value=el.dataset.p; chatForm.requestSubmit(); }; });
+chatForm.onsubmit=(e)=>{ e.preventDefault(); const txt=chatInput.value.trim(); if(!txt) return; addChat(txt,"right"); chatInput.value=""; handleText(txt); };
+addChat("Hi! I’m FGO.ai’s 24/7 front desk for car detailing 👋 Ask for a price, say “when are you available”, or tap a quick prompt.");
+
+/* ---------- Quote builder (unchanged) ---------- */
+const svc=document.getElementById('svc'), sizeSel=document.getElementById('size'), addHead=document.getElementById('addHead'), addPet=document.getElementById('addPet'), miles=document.getElementById('miles'), breakdown=document.getElementById('breakdown');
+function calcQuote(){
+  const s = svc.value, sz = sizeSel.value;
+  let total = PRICES[s] * MULT[sz];
+  const lines = [`${s[0].toUpperCase()+s.slice(1)} (base $${PRICES[s]} × ${sz.toUpperCase()} ${MULT[sz]}x) = $${Math.round(PRICES[s]*MULT[sz])}`];
+  if(addHead.checked){ total += ADDONS.head; lines.push(`+ Headlight Restoration = +$${ADDONS.head}`); }
+  if(addPet.checked){ total += ADDONS.pet; lines.push(`+ Pet Hair / Heavy Soil = +$${ADDONS.pet}`); }
+  const m = parseInt(miles.value||"0",10);
+  if(m> MOBILE.free){ const fee=(m-MOBILE.free)*MOBILE.per; total+=fee; lines.push(`+ mobile fee ($${MOBILE.per}/mi beyond ${MOBILE.free}) ≈ +$${Math.round(fee)}`); }
+  breakdown.innerHTML = lines.join("<br>") + `<br><b>Est. total ${money(Math.round(total))}</b><br><span class="small">Estimate only; technician confirms on arrival.</span>`;
+  return {lines,total:Math.round(total), service:s, vsize:sz};
+}
+document.getElementById('calc').onclick=(e)=>{ e.preventDefault(); calcQuote(); };
+document.getElementById('sendQuote').onclick=(e)=>{ e.preventDefault(); const q=calcQuote(); addChat(`${q.lines.join(" • ")} → <b>Est. total ${money(q.total)}</b>. Here are the next time slots — tap to book:`,`left`); addOwner("Quote shared with customer", `${q.lines.join(" • ")} → <b>Est. ${money(q.total)}</b>`); pending.service = (q.service[0].toUpperCase()+q.service.slice(1))+" Detail"; pending.size = q.vsize.toUpperCase(); showSlots(pending.service, pending.size); };
+document.getElementById('copyQuote').onclick=(e)=>{ e.preventDefault(); const q=calcQuote(); navigator.clipboard.writeText(q.lines.join(" • ") + ` → Est. total ${money(q.total)}`); addOwner("Copied quote","Quote copied to clipboard."); };
+
+/* ---------- Lead capture (unchanged) ---------- */
+function createLead(lead){
+  USAGE.leads++; kLeads.textContent=USAGE.leads;
+  const ticket = (lead.service||"Full Detail").toLowerCase().includes("full")? 240 : ((lead.service||"").toLowerCase().includes("exterior")? 188 : 125);
+  USAGE.rev += ticket * 0.35; kRev.textContent = money(Math.round(USAGE.rev));
+
+  const ch = planChannels() || "—";
+  addOwner("New Lead",
+    `<b>${lead.name}</b> (${lead.phone})<br>
+     ${lead.service} — ${lead.size}<br>
+     Prefers: ${lead.when || "—"}<br>
+     Address: ${lead.address || "—"}<br>
+     Notes: ${lead.notes || "—"}`,
+    `Sent via: <b>${ch}</b>`
+  );
+  if(FEATURES[PLAN].notify.includes("sms")){ USAGE.sms++; setMeters(); }
+  if(FEATURES[PLAN].booking){ addChat("Thanks! I’ve sent a booking request to the team and will text a confirmation soon.","left"); }
+  else { addChat("Thanks! I’ve passed your details to the team — they’ll confirm ASAP.","left"); }
+}
+
+document.getElementById('submitLead').onclick=(e)=>{
+  e.preventDefault();
+  const lead = {
+    name: document.getElementById('leadName').value || "Customer",
+    phone: document.getElementById('leadPhone').value || "555‑000‑0000",
+    service: document.getElementById('leadService').value || (pending.service || "Full Detail"),
+    size: (document.getElementById('leadSize').value || pending.size || "SEDAN").toUpperCase(),
+    when: document.getElementById('leadWhen').value || "Next available",
+    address: document.getElementById('leadAddr').value || "",
+    notes: document.getElementById('leadNotes').value || ""
+  };
+  createLead(lead);
+};
+
+document.getElementById('copyLead').onclick=(e)=>{
+  e.preventDefault();
+  const lead = {
+    name: document.getElementById('leadName').value || "Customer",
+    phone: document.getElementById('leadPhone').value || "555‑000‑0000",
+    service: document.getElementById('leadService').value || (pending.service || "Full Detail"),
+    size: (document.getElementById('leadSize').value || pending.size || "SEDAN").toUpperCase(),
+    when: document.getElementById('leadWhen').value || "Next available",
+    address: document.getElementById('leadAddr').value || "—",
+    notes: document.getElementById('leadNotes').value || "—"
+  };
+  const summary = `Lead — ${lead.name} (${lead.phone}) | ${lead.service} ${lead.size} | When: ${lead.when} | Addr: ${lead.address} | Notes: ${lead.notes}`;
+  navigator.clipboard.writeText(summary);
+  addOwner("Copied lead","Lead summary copied to clipboard.");
+};
+
+/* ---------- Greet ---------- */
+addChat("Hi! I’m FGO.ai’s 24/7 front desk 👋 Ask for a price (Full/Exterior/Interior), say “when are you available”, then tap a slot to book.");
+setMeters();
+</script>
+</body>
+</html>
